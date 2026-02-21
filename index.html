@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gesture Reactive Particles</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;600&display=swap');
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000000;
+            font-family: 'Outfit', sans-serif;
+            color: white;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 10;
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            padding: 20px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            width: 280px;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        #template-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        #ui-layer:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        h2 {
+            margin: 0 0 15px 0;
+            font-size: 1.2rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            background: linear-gradient(90deg, #ffffff, #a0a0a0);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.8rem;
+            margin-bottom: 8px;
+            color: #ccc;
+        }
+
+        button {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            margin: 0;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+            font-family: inherit;
+            position: relative;
+            overflow: hidden;
+        }
+
+        button::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+            transform: translateX(-100%);
+            transition: 0.5s;
+        }
+
+        button:hover::after {
+            transform: translateX(100%);
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        button.active {
+            background: rgba(255, 215, 0, 0.2);
+            border-color: rgba(255, 215, 0, 0.5);
+            color: #ffd700;
+        }
+
+        input[type="color"] {
+            width: 100%;
+            height: 40px;
+            border: none;
+            background: none;
+            cursor: pointer;
+        }
+
+        .status {
+            font-size: 0.75rem;
+            color: #888;
+            margin-top: 20px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #ff4444;
+            box-shadow: 0 0 8px #ff4444;
+            transition: background-color 0.3s, box-shadow 0.3s;
+        }
+
+        .indicator.active {
+            background-color: #44ff44;
+            box-shadow: 0 0 8px #44ff44;
+        }
+
+        #webcam-feed {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 260px;
+            height: 180px;
+            border-radius: 12px;
+            z-index: 5;
+            object-fit: cover;
+            opacity: 0.8;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            transform: scaleX(-1);
+            /* Mirror */
+        }
+
+        /* Loading Overlay */
+        #loader {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 1s ease;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #333;
+            border-top: 4px solid #fff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        #hero-title {
+            position: absolute;
+            top: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        #hero-title h1 {
+            font-size: 5rem;
+            margin: 0;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            line-height: 1;
+            text-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        #hero-title p {
+            font-size: 1.5rem;
+            margin: 15px 0 0 0;
+            color: #ddd;
+            font-weight: 300;
+            letter-spacing: 1px;
+        }
+
+        .dynamic-color {
+            color: #ffd700;
+            transition: color 0.2s ease;
+            text-shadow: 0 0 20px currentColor;
+            /* Glow effect */
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Video Element for MediaPipe (Hidden processing, visible small preview) -->
+    <video id="webcam-feed" autoplay playsinline muted></video>
+
+    <!-- Canvas -->
+    <div id="canvas-container"></div>
+
+    <!-- Hero Header -->
+    <div id="hero-title">
+        <h1>Defy <span class="dynamic-color">Physics</span></h1>
+        <p>With <span class="dynamic-color">Hridaan Shah</span></p>
+    </div>
+
+    <!-- UI -->
+    <div id="ui-layer">
+        <h2>Particle Shape</h2>
+        <div class="control-group" id="template-buttons">
+            <button class="active" onclick="setTemplate('star')">⭐ Star</button>
+            <button onclick="setTemplate('heart')">❤️ Heart</button>
+            <button onclick="setTemplate('flower')">🌸 Flower</button>
+            <button onclick="setTemplate('saturn')">🪐 Saturn</button>
+            <button onclick="setTemplate('tree')">🌳 Tree</button>
+            <button onclick="setTemplate('atom')">⚛️ Atom</button>
+            <button onclick="setTemplate('dna')">🧬 DNA Helix</button>
+            <button onclick="setTemplate('diamond')">💎 Diamond</button>
+        </div>
+
+        <div class="control-group">
+            <label>Particle Color</label>
+            <input type="color" id="color-picker" value="#ffd700">
+        </div>
+
+        <div class="status">
+            <div class="indicator" id="hand-indicator"></div>
+            <span id="status-text">Waiting for Hands...</span>
+        </div>
+        <div class="status" style="margin-top: 0; border-top: none;">
+            <div class="indicator" id="finger-indicator" style="background-color: #444; box-shadow: none;"></div>
+            <span id="finger-status-text" style="color: #666;">Head Control</span>
+        </div>
+    </div>
+
+    <!-- Loader -->
+    <div id="loader">
+        <div class="spinner"></div>
+        <p style="margin-top:20px; color:#666; font-size: 0.9rem;">Initializing AI & 3D Engine...</p>
+    </div>
+
+    <!-- Libraries -->
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- MediaPipe Holistic (Hands + Face + Pose) -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js"
+        crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"
+        crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/holistic/holistic.js" crossorigin="anonymous"></script>
+
+    <script>
+        // --- Configuration ---
+        const PARTICLE_COUNT = 5000; // Reduced for performance
+        const PARTICLE_SIZE = 0.12; // Slightly larger to compensate for count
+        let CURRENT_COLOR = new THREE.Color(0xffd700);
+
+        // --- Global State ---
+        let scene, camera, renderer, particles, geometry, material;
+        let positionsOriginal, positionsTarget;
+        // We keep two buffers: current displayed positions and target positions for morphing
+        let currentPositions; // Float32Array reference to geometry attribute
+
+        let handTension = 0; // 0 to 1
+        let targetScale = 1;
+        let currentScale = 1;
+
+        let clock = new THREE.Clock();
+
+        // Input State
+        let mouseX = 0, mouseY = 0; // Standard Mouse
+        let headX = 0, headY = 0;   // Head Tracking High-Sensitivity
+
+        // Target Rotations for smooth interpolation
+        let targetRotX = 0, targetRotY = 0;
+
+        // Current template tracking
+        let currentTemplate = 'star';
+
+        // --- Templates ---
+        // Helper: Random point in sphere
+        function randomInSphere(radius) {
+            const u = Math.random();
+            const v = Math.random();
+            const theta = 2 * Math.PI * u;
+            const phi = Math.acos(2 * v - 1);
+            const r = Math.cbrt(Math.random()) * radius; // cbrt for uniform distribution
+            return {
+                x: r * Math.sin(phi) * Math.cos(theta),
+                y: r * Math.sin(phi) * Math.sin(theta),
+                z: r * Math.cos(phi)
+            };
+        }
+
+        const Generators = {
+            sphere: (i) => {
+                return randomInSphere(4);
+            },
+            heart: (i) => {
+                // Heart Volume
+                // We generate a point on the heart curve and then scale it inwards to fill the volume
+                // Parametric equation for the boundary:
+                const t = Math.random() * Math.PI * 2;
+
+                // Scale factor 's' to fill the inside (Sqrt for uniform 2D distribution)
+                // We use cubic root or similar to concentrate density or make it uniform
+                const s = Math.sqrt(Math.random());
+
+                // Base Curve
+                let x = 16 * Math.pow(Math.sin(t), 3);
+                let y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+
+                // Apply fill scale
+                x *= s;
+                y *= s;
+
+                // For Z (Depth), we want it thicker in the middle (where s is small? no, where s is anything)
+                // Let's make it a 'puffy' heart. 
+                // Thickness decreases as we get closer to the edge (s=1)
+                // Simple ellipsoid-like profile in Z relative to distance from center
+                const maxZ = 4;
+                // Z thickness relates to how close we are to the 'center' (s=0)? 
+                // Actually, let's just make it a thick volume by randomizing Z independently but bound by the shape.
+                // Or simply:
+                let z = (Math.random() - 0.5) * maxZ * (1 - s * 0.5); // Thicker at center
+
+                return { x: x * 0.25, y: y * 0.25, z: z };
+            },
+            flower: (i) => {
+                // User liked the previous 'star' model as a flower, so we move that logic here.
+                const angle = Math.random() * Math.PI * 2;
+                const k = 5; // 5 petals
+                const x = (angle / (Math.PI * 2)) * k;
+                const t = 2 * Math.abs(x - Math.floor(x + 0.5));
+                const rOut = 4.0;
+                const rIn = 1.0; // Deeper valley for flower look
+                const rBoundary = rIn + (rOut - rIn) * (1 - t);
+
+                let r = Math.sqrt(Math.random()) * rBoundary;
+                // Add significant thickness and curvature
+                const z = (Math.random() - 0.5) * 2 * (1 - t * 0.5);
+
+                return {
+                    x: r * Math.cos(angle),
+                    y: r * Math.sin(angle),
+                    z: z
+                };
+            },
+            saturn: (i) => {
+                // 30% planet, 70% rings
+                if (Math.random() > 0.4) {
+                    // Ring
+                    const angle = Math.random() * Math.PI * 2;
+                    const r = 4 + Math.random() * 3; // Inner 4, Outer 7
+                    return {
+                        x: r * Math.cos(angle),
+                        y: (Math.random() - 0.5) * 0.2, // Thin disk
+                        z: r * Math.sin(angle)
+                    };
+                } else {
+                    // Planet
+                    return randomInSphere(2.5);
+                }
+            },
+            buddha: (i) => {
+                // Approximate meditative pose with primitives
+                const r = Math.random();
+                // Head
+                if (r < 0.15) {
+                    const p = randomInSphere(0.9);
+                    return { x: p.x, y: p.y + 2.2, z: p.z };
+                }
+                // Torso
+                else if (r < 0.55) {
+                    // Ellipsoid
+                    const u = Math.random() * Math.PI * 2;
+                    const v = Math.random() * Math.PI;
+                    const rad = Math.cbrt(Math.random());
+                    return {
+                        x: rad * 1.5 * Math.sin(v) * Math.cos(u),
+                        y: rad * 1.8 * Math.sin(v) * Math.sin(u) + 0.5,
+                        z: rad * 1.2 * Math.cos(v)
+                    };
+                }
+                // Legs (Base)
+                else {
+                    const angle = Math.random() * Math.PI * 2;
+                    // Flattened wide ellipsoid base
+                    const rad = Math.sqrt(Math.random()) * 2.5;
+                    return {
+                        x: rad * Math.cos(angle),
+                        y: (Math.random() - 0.5) * 0.8 - 1.5,
+                        z: rad * Math.sin(angle) * 0.6 // flattened in Z
+                    };
+                }
+            },
+            star: (i) => {
+                // EXACT STRAIGHT-EDGED STAR (Triangle Sampling Method)
+                // We define the star as 10 triangles radiating from the center.
+                // 5 Tips and 5 Valleys.
+
+                const R_out = 4.5;
+                // Proper ratio for a 5-pointed star to look "classic"
+                // Golden ratio connected star inner radius is about 0.382 * Outer
+                const r_in = R_out * 0.382;
+
+                const points = 5;
+                const totalSegments = points * 2; // 10 segments (Tip->Valley, Valley->Tip...)
+
+                // 1. Pick a random wedge (Triangle)
+                const segmentIndex = Math.floor(Math.random() * totalSegments);
+
+                // 2. Define vertices of this triangle: Center(0,0), V1, V2
+                // Angle of V1 and V2
+                const segmentAngle = Math.PI / points; // 36 degrees
+
+                // Current wedge starts at:
+                const theta1 = segmentIndex * segmentAngle;
+                const theta2 = (segmentIndex + 1) * segmentAngle;
+
+                // Which radius for theta1 and theta2?
+                // Evens are Tips, Odds are Valleys (or vice versa depending on start)
+                // Let's say index 0 (0 to 36 deg) goes from Tip(0) to Valley(36).
+                // So even indices start at Tip, odd indices start at Valley.
+
+                const r1 = (segmentIndex % 2 === 0) ? R_out : r_in;
+                const r2 = (segmentIndex % 2 === 0) ? r_in : R_out;
+
+                // Cartesian coords of the two outer vertices
+                const x1 = r1 * Math.cos(theta1);
+                const y1 = r1 * Math.sin(theta1);
+
+                const x2 = r2 * Math.cos(theta2);
+                const y2 = r2 * Math.sin(theta2);
+
+                // 3. Sample Point in Triangle (0,0) - (x1,y1) - (x2,y2)
+                // Standard formula: P = (1 - sqrt(r1)) * A + (sqrt(r1) * (1 - r2)) * B + (sqrt(r1) * r2) * C
+                // Or simpler: P = u*A + v*B + w*C where u+v+w=1
+
+                // Random barycentric:
+                let rA = Math.random();
+                let rB = Math.random();
+
+                // Fold if sum > 1 to stay inside triangle
+                if (rA + rB > 1) {
+                    rA = 1 - rA;
+                    rB = 1 - rB;
+                }
+
+                // Origin is (0,0), so we just add vectors scaled by randoms
+                const x = x1 * rA + x2 * rB;
+                const y = y1 * rA + y2 * rB;
+
+                // 4. Z Depth
+                // Thicker in center, thinner at edges
+                // Distance from center roughly
+                const dist = Math.sqrt(x * x + y * y);
+                const maxDist = 4.5;
+                const z = (Math.random() - 0.5) * 1.5 * (1 - (dist / maxDist));
+
+                return { x, y, z };
+            },
+            fireworks: (i) => {
+                // Radial lines burst
+                const theta = 2 * Math.PI * Math.random();
+                const phi = Math.acos(2 * Math.random() - 1);
+                const r = Math.pow(Math.random(), 0.5) * 6;
+                return {
+                    x: r * Math.sin(phi) * Math.cos(theta),
+                    y: r * Math.sin(phi) * Math.sin(theta),
+                    z: r * Math.cos(phi)
+                };
+            },
+            tree: (i) => {
+                const r = Math.random();
+
+                // 20% trunk, 15% branches, 65% lush foliage canopy
+                if (r < 0.20) {
+                    // Trunk - thick, robust, tapering upward
+                    const h = Math.random() * 4.5 - 2.2; // Base at y=-2.2, top at y=2.3
+                    // Trunk tapers: wider at bottom (0.5), narrower at top (0.15)
+                    const taperFactor = (h + 2.2) / 4.5; // 0 at bottom, 1 at top
+                    const baseRad = 0.5;
+                    const topRad = 0.15;
+                    const rad = baseRad - (baseRad - topRad) * taperFactor;
+
+                    const angle = Math.random() * Math.PI * 2;
+                    const d = Math.sqrt(Math.random()) * rad;
+                    return { x: d * Math.cos(angle), y: h, z: d * Math.sin(angle) };
+                }
+                else if (r < 0.35) {
+                    // Primary and secondary branches - extending outward and upward
+                    const branchType = Math.random();
+                    if (branchType < 0.4) {
+                        // Primary thick branches (from upper trunk)
+                        const startY = Math.random() * 1.5 + 0.5; // y: 0.5 to 2.0
+                        const angle = Math.random() * Math.PI * 2;
+                        const length = Math.random() * 1.5 + 1.0; // 1.0 to 2.5
+                        const upwardAngle = Math.random() * 0.4 + 0.2; // 0.2 to 0.6 radians upward
+                        const branchRad = Math.random() * 0.15 + 0.08; // 0.08 to 0.23
+                        const dist = Math.sqrt(Math.random()) * length;
+                        return {
+                            x: dist * Math.cos(angle) * Math.cos(upwardAngle),
+                            y: startY + dist * Math.sin(upwardAngle),
+                            z: dist * Math.sin(angle) * Math.cos(upwardAngle)
+                        };
+                    } else {
+                        // Secondary thinner branches
+                        const startY = Math.random() * 2.0 + 1.0; // y: 1.0 to 3.0
+                        const angle = Math.random() * Math.PI * 2;
+                        const length = Math.random() * 1.2 + 0.6;
+                        const upwardAngle = Math.random() * 0.5 + 0.1;
+                        const branchRad = Math.random() * 0.1 + 0.04;
+                        const dist = Math.sqrt(Math.random()) * length;
+                        return {
+                            x: dist * Math.cos(angle) * Math.cos(upwardAngle),
+                            y: startY + dist * Math.sin(upwardAngle),
+                            z: dist * Math.sin(angle) * Math.cos(upwardAngle)
+                        };
+                    }
+                }
+                else {
+                    // Lush, dense foliage canopy - full rounded shape with organic texture
+                    // Create multiple overlapping clusters for natural, bumpy appearance
+                    const clusterType = Math.random();
+
+                    if (clusterType < 0.35) {
+                        // Main central canopy cluster (largest, highest)
+                        const centerY = 3.2;
+                        const radius = 2.2;
+                        const p = randomInSphere(radius);
+                        return { x: p.x * 0.9, y: p.y + centerY, z: p.z * 0.9 };
+                    }
+                    else if (clusterType < 0.55) {
+                        // Upper side clusters (creating fullness)
+                        const angle = Math.random() * Math.PI * 2;
+                        const distFromCenter = Math.random() * 1.5 + 0.8;
+                        const centerY = 2.8 + Math.random() * 0.8;
+                        const radius = 1.3 + Math.random() * 0.4;
+                        const p = randomInSphere(radius);
+                        return {
+                            x: p.x + distFromCenter * Math.cos(angle),
+                            y: p.y + centerY,
+                            z: p.z + distFromCenter * Math.sin(angle)
+                        };
+                    }
+                    else if (clusterType < 0.75) {
+                        // Mid-level clusters (filling gaps, creating depth)
+                        const angle = Math.random() * Math.PI * 2;
+                        const distFromCenter = Math.random() * 1.8 + 0.5;
+                        const centerY = 2.0 + Math.random() * 1.0;
+                        const radius = 1.0 + Math.random() * 0.5;
+                        const p = randomInSphere(radius);
+                        return {
+                            x: p.x + distFromCenter * Math.cos(angle),
+                            y: p.y + centerY,
+                            z: p.z + distFromCenter * Math.sin(angle)
+                        };
+                    }
+                    else {
+                        // Lower outer clusters (creating the rounded, organic edge)
+                        const angle = Math.random() * Math.PI * 2;
+                        const distFromCenter = Math.random() * 2.0 + 1.0;
+                        const centerY = 1.5 + Math.random() * 1.2;
+                        const radius = 0.8 + Math.random() * 0.4;
+                        const p = randomInSphere(radius);
+                        return {
+                            x: p.x + distFromCenter * Math.cos(angle),
+                            y: p.y + centerY,
+                            z: p.z + distFromCenter * Math.sin(angle)
+                        };
+                    }
+                }
+            },
+            atom: (i) => {
+                // Bohr model: Central nucleus (7 spheres: 4 red, 3 blue) with 3 elliptical orbits
+                const r = Math.random();
+                if (r < 0.14) {
+                    // Nucleus - compact cluster of 7 spheres (4 red, 3 blue)
+                    // Create a tight tetrahedral/pyramidal arrangement
+                    const sphereType = Math.floor(Math.random() * 7);
+                    const p = randomInSphere(0.5);
+                    return { x: p.x, y: p.y, z: p.z };
+                } else {
+                    // 3 distinct elliptical orbits with gray metallic spheres
+                    const orbit = Math.floor(Math.random() * 3);
+                    const angle = Math.random() * Math.PI * 2;
+
+                    if (orbit === 0) {
+                        // Horizontal elliptical orbit
+                        const radiusX = 3.0;
+                        const radiusZ = 2.4;
+                        const x = radiusX * Math.cos(angle);
+                        const y = (Math.random() - 0.5) * 0.1; // Very thin horizontal
+                        const z = radiusZ * Math.sin(angle);
+                        return { x, y, z };
+                    } else if (orbit === 1) {
+                        // Diagonal orbit (tilted up-left to down-right)
+                        const radiusX = 2.8;
+                        const radiusY = 2.6;
+                        const x = radiusX * Math.cos(angle);
+                        const y = radiusY * Math.sin(angle);
+                        const z = (Math.random() - 0.5) * 0.15;
+                        return { x, y, z };
+                    } else {
+                        // Diagonal orbit (tilted up-right to down-left, more vertical)
+                        const radiusY = 3.0;
+                        const radiusZ = 2.5;
+                        const x = (Math.random() - 0.5) * 0.15;
+                        const y = radiusY * Math.cos(angle);
+                        const z = radiusZ * Math.sin(angle);
+                        return { x, y, z };
+                    }
+                }
+            },
+            dna: (i) => {
+                // Double helix: Two distinct spiralling backbones with rungs and dots
+                const r = Math.random();
+                const height = 8;
+                const y = (Math.random() - 0.5) * height;
+                const turns = 2.5; // Visible rotations
+                const angle = (y / height) * Math.PI * 2 * turns;
+                const radius = 1.8;
+
+                // Colors/Parts distribution:
+                // 40% Backbones (Intersecting curves)
+                // 40% Rungs (Horizontal connections)
+                // 20% Dots (Base pairs at ends of rungs)
+
+                if (r < 0.40) {
+                    // Two spiralling backbone strands
+                    const strand = Math.random() < 0.5 ? 0 : Math.PI;
+                    const x = radius * Math.cos(angle + strand);
+                    const z = radius * Math.sin(angle + strand);
+                    return { x, y, z };
+                } else if (r < 0.80) {
+                    // Rungs connecting the strands at discrete intervals
+                    const rungCount = 14;
+                    const rungLevel = Math.floor(Math.random() * rungCount);
+                    const ry = (rungLevel / (rungCount - 1) - 0.5) * height;
+                    const ra = (ry / height) * Math.PI * 2 * turns;
+
+                    const progress = Math.random();
+                    const x1 = radius * Math.cos(ra);
+                    const z1 = radius * Math.sin(ra);
+                    const x2 = radius * Math.cos(ra + Math.PI);
+                    const z2 = radius * Math.sin(ra + Math.PI);
+
+                    return {
+                        x: x1 + (x2 - x1) * progress,
+                        y: ry,
+                        z: z1 + (z2 - z1) * progress
+                    };
+                } else {
+                    // "Dots" - base pairs at the connection points
+                    const rungCount = 14;
+                    const rungLevel = Math.floor(Math.random() * rungCount);
+                    const ry = (rungLevel / (rungCount - 1) - 0.5) * height;
+                    const ra = (ry / height) * Math.PI * 2 * turns;
+                    const strand = Math.random() < 0.5 ? 0 : Math.PI;
+
+                    const p = randomInSphere(0.25); // Small dot volume
+                    return {
+                        x: radius * Math.cos(ra + strand) + p.x,
+                        y: ry + p.y,
+                        z: radius * Math.sin(ra + strand) + p.z
+                    };
+                }
+            },
+            diamond: (i) => {
+                // High-quality Round Brilliant Cut Diamond model
+                const r = Math.random();
+
+                // Proportions (approximate for brilliance)
+                const h_table = 1.6;
+                const h_girdle = 0.6;
+                const h_culet = -2.8;
+                const r_table = 1.3;
+                const r_girdle = 2.5;
+
+                const facets = 8; // 8-fold symmetry
+                const step = (Math.PI * 2) / facets;
+
+                const getVertex = (idx, rad, h) => {
+                    const a = idx * step;
+                    return { x: rad * Math.cos(a), y: h, z: rad * Math.sin(a) };
+                };
+
+                const sampleTri = (A, B, C) => {
+                    let r1 = Math.random();
+                    let r2 = Math.random();
+                    if (r1 + r2 > 1) { r1 = 1 - r1; r2 = 1 - r2; }
+                    return {
+                        x: A.x + r1 * (B.x - A.x) + r2 * (C.x - A.x),
+                        y: A.y + r1 * (B.y - A.y) + r2 * (C.y - A.y),
+                        z: A.z + r1 * (B.z - A.z) + r2 * (C.z - A.z)
+                    };
+                };
+
+                const sampleQuad = (A, B, C, D) => {
+                    if (Math.random() < 0.5) return sampleTri(A, B, C);
+                    return sampleTri(A, C, D);
+                };
+
+                const fIdx = Math.floor(Math.random() * facets);
+
+                if (r < 0.15) {
+                    // Table (Top flat octagon)
+                    const C_top = { x: 0, y: h_table, z: 0 };
+                    const V1 = getVertex(fIdx, r_table, h_table);
+                    const V2 = getVertex(fIdx + 1, r_table, h_table);
+                    return sampleTri(C_top, V1, V2);
+                } else if (r < 0.40) {
+                    // Crown (Bezel facets - quads from table to girdle)
+                    const T1 = getVertex(fIdx, r_table, h_table);
+                    const T2 = getVertex(fIdx + 1, r_table, h_table);
+                    const G1 = getVertex(fIdx, r_girdle, h_girdle);
+                    const G2 = getVertex(fIdx + 1, r_girdle, h_girdle);
+                    return sampleQuad(T1, T2, G2, G1);
+                } else {
+                    // Pavilion (Large triangular facets meeting at the culet)
+                    const G1 = getVertex(fIdx, r_girdle, h_girdle);
+                    const G2 = getVertex(fIdx + 1, r_girdle, h_girdle);
+                    const Culet = { x: 0, y: h_culet, z: 0 };
+                    return sampleTri(G1, G2, Culet);
+                }
+            }
+        };
+
+        // --- Init Function ---
+        function init() {
+            // Scene Setup
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            // Fog for depth
+            scene.fog = new THREE.FogExp2(0x050505, 0.035);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 2.5, 13); // Moved up (Y=2.5) to push model down, and back (Z=13) slightly
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            // Cap pixel ratio to 2 to prevent lag on high-res screens (4k/Retina)
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            // Particles Geometry
+            geometry = new THREE.BufferGeometry();
+
+            // Allocate arrays
+            const positions = new Float32Array(PARTICLE_COUNT * 3);
+            positionsTarget = new Float32Array(PARTICLE_COUNT * 3);
+
+            // Initial Positions (Star)
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                const p = Generators.star(i);
+                positions[i * 3] = p.x;
+                positions[i * 3 + 1] = p.y;
+                positions[i * 3 + 2] = p.z;
+
+                positionsTarget[i * 3] = p.x;
+                positionsTarget[i * 3 + 1] = p.y;
+                positionsTarget[i * 3 + 2] = p.z;
+            }
+
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            currentPositions = geometry.attributes.position.array;
+
+            // Material
+            // Generate a circle texture programmatically
+            const canvas = document.createElement('canvas');
+            canvas.width = 32; canvas.height = 32;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = 'white';
+            ctx.beginPath();
+            ctx.arc(16, 16, 14, 0, Math.PI * 2);
+            ctx.fill();
+            const texture = new THREE.CanvasTexture(canvas);
+
+            material = new THREE.PointsMaterial({
+                color: CURRENT_COLOR,
+                size: PARTICLE_SIZE,
+                map: texture,
+                transparent: true,
+                opacity: 0.8,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            particles = new THREE.Points(geometry, material);
+            scene.add(particles);
+
+            // Event Listeners
+            window.addEventListener('resize', onWindowResize, false);
+            document.addEventListener('mousemove', onMouseMove, false);
+
+            // UI Color Picker
+            document.getElementById('color-picker').addEventListener('input', (e) => {
+                const val = e.target.value;
+                CURRENT_COLOR.set(val);
+                material.color = CURRENT_COLOR;
+
+                // Update Text Highlight
+                document.querySelectorAll('.dynamic-color').forEach(el => {
+                    el.style.color = val;
+                });
+            });
+
+            animate();
+
+            // Remove Loader when 3D is ready
+            setTimeout(() => {
+                document.getElementById('loader').style.opacity = '0';
+                setTimeout(() => document.getElementById('loader').remove(), 1000);
+            }, 1000);
+        }
+
+        // --- Template Switching ---
+        window.setTemplate = (name) => {
+            // Update UI Active State
+            const buttons = document.querySelectorAll('#template-buttons button');
+            buttons.forEach(b => {
+                if (b.innerText.toLowerCase().includes(name)) b.classList.add('active');
+                else b.classList.remove('active');
+            });
+
+            // Update current template
+            currentTemplate = name;
+
+            // Generate new targets
+            const genFunc = Generators[name] || Generators.star;
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                const p = genFunc(i);
+                positionsTarget[i * 3] = p.x;
+                positionsTarget[i * 3 + 1] = p.y;
+                positionsTarget[i * 3 + 2] = p.z;
+            }
+        };
+
+        // --- Loop ---
+        // --- Loop ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // 1. Morph positions
+            const speed = 0.1; // Faster morphing for snappier feel
+            for (let i = 0; i < PARTICLE_COUNT * 3; i++) {
+                currentPositions[i] += (positionsTarget[i] - currentPositions[i]) * speed;
+            }
+            geometry.attributes.position.needsUpdate = true;
+
+            // 2. Interaction (Scale/Radius) via Hand
+            let targetS = 1;
+
+            if (isHandActive) {
+                targetS = 0.5 + (handTension * 4.5); // High expansion
+            } else {
+                // Idle Animation: Pulse
+                const time = clock.getElapsedTime();
+                targetS = 1 + Math.sin(time * 2) * 0.1;
+            }
+
+            // Smooth scale transition
+            currentScale += (targetS - currentScale) * 0.1;
+            particles.scale.set(currentScale, currentScale, currentScale);
+
+            // 3. Rotation Logic
+            particles.rotation.y += 0.002; // Always auto-rotate slowly
+
+            // Determine Rotation Input (Head Priority, then Mouse)
+            let inputX = 0, inputY = 0;
+
+            if (isHeadActive) {
+                // Use Head Rotation (Pre-multiplied in onResults)
+                // Note: We mapped headX to 'screen coordinates * 20' in onResults.
+                // We need to apply the rotation factor (0.002) here or there.
+                // Let's apply it here to match mouse logic structure.
+                // onResults sets headX to approx 10 * ScreenWidth.
+                // 10 * 1000 * 0.002 = 20 radians.
+                inputX = headY * 0.002;
+                inputY = headX * 0.002;
+            } else {
+                // Fallback to Mouse
+                inputX = mouseY * 0.002;
+                inputY = mouseX * 0.002;
+            }
+
+            // Smoothly interpolate rotation targets
+            targetRotX = inputX;
+            targetRotY = inputY;
+
+            particles.rotation.x += (targetRotX - particles.rotation.x) * 0.1;
+            particles.rotation.y += (targetRotY - particles.rotation.y) * 0.1;
+
+            renderer.render(scene, camera);
+        }
+
+        // --- Interaction Handlers ---
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function onMouseMove(event) {
+            mouseX = event.clientX - window.innerWidth / 2;
+            mouseY = event.clientY - window.innerHeight / 2;
+        }
+
+        // --- MediaPipe Holistic Setup ---
+        // Global Interaction Flags
+        let isHandActive = false;
+        let isHeadActive = false;
+
+        function onResults(results) {
+            // Check for Hands (Scale)
+            const handLandmarks = results.rightHandLandmarks || results.leftHandLandmarks;
+
+            if (handLandmarks) {
+                isHandActive = true;
+                lastHandTime = performance.now();
+
+                const p1 = handLandmarks[4];
+                const p2 = handLandmarks[8];
+                const distance = Math.sqrt(Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2));
+
+                const minD = 0.02;
+                const maxD = 0.25;
+                const distClamped = Math.max(minD, Math.min(maxD, distance));
+                handTension = (distClamped - minD) / (maxD - minD);
+            } else {
+                if (performance.now() - lastHandTime > 500) {
+                    isHandActive = false;
+                }
+            }
+
+            // Check for Face/Head (Rotation) - ALWAYS CHECK even if hand is present
+            if (results.faceLandmarks) {
+                isHeadActive = true;
+
+                // Use Nose Tip (Index 1) for position
+                const nose = results.faceLandmarks[1];
+                const ix = nose.x;
+                const iy = nose.y;
+
+                const screenW = window.innerWidth;
+                const screenH = window.innerHeight;
+
+                // Multiplier 20 for very high sensitivity
+                // Store in separate variables so we don't break mouseX fallback
+                headX = (ix - 0.5) * screenW * 20;
+                headY = (iy - 0.5) * screenH * 20;
+            } else {
+                isHeadActive = false;
+            }
+
+            updateStatusCombined();
+        }
+
+        function updateStatusCombined() {
+            const hInd = document.getElementById('hand-indicator');
+            const hTxt = document.getElementById('status-text');
+            const fInd = document.getElementById('finger-indicator');
+            const fTxt = document.getElementById('finger-status-text');
+
+            if (hInd) {
+                // Hand Status
+                if (isHandActive) {
+                    hInd.classList.add('active');
+                    hTxt.innerText = `Hand: Scaling ${(handTension * 100).toFixed(0)}%`;
+                    hTxt.style.color = '#fff';
+                } else {
+                    hInd.classList.remove('active');
+                    hTxt.innerText = "No Hand Detected";
+                    hTxt.style.color = '#888';
+                }
+
+                // Head Status
+                if (isHeadActive) {
+                    fInd.style.backgroundColor = '#ffd700';
+                    fInd.style.boxShadow = '0 0 8px #ffd700';
+                    fTxt.innerText = "Head: Rotating Camera";
+                    fTxt.style.color = '#ccc';
+                } else {
+                    fInd.style.backgroundColor = '#444';
+                    fInd.style.boxShadow = 'none';
+                    fTxt.innerText = "No Head Detected";
+                    fTxt.style.color = '#666';
+                }
+            }
+        }
+
+        // Initialize MediaPipe Holistic
+        const holistic = new Holistic({
+            locateFile: (file) => {
+                return `https://cdn.jsdelivr.net/npm/@mediapipe/holistic/${file}`;
+            }
+        });
+
+        holistic.setOptions({
+            modelComplexity: 0, // 0 = Lite (Fast), 1 = Full (Slow), 2 = Heavy
+            smoothLandmarks: true,
+            minDetectionConfidence: 0.5,
+            minTrackingConfidence: 0.5
+        });
+
+        holistic.onResults(onResults);
+
+        // Webcam Cam setup
+        const videoElement = document.getElementById('webcam-feed');
+
+        // Resilience: Wrap the frame sender in a try-catch to prevent loop death
+        const cameraUtils = new Camera(videoElement, {
+            onFrame: async () => {
+                try {
+                    // Only send if video is ready
+                    if (videoElement.videoWidth > 0 && videoElement.videoHeight > 0) {
+                        await holistic.send({ image: videoElement });
+
+                        // Heartbeat
+                        lastResultTime = performance.now();
+
+                        // Hide loader on first successful frame processing
+                        const loader = document.getElementById('loader');
+                        if (loader && loader.style.opacity !== '0') {
+                            loader.style.opacity = '0';
+                            setTimeout(() => loader.remove(), 1000);
+                        }
+                    }
+                } catch (e) {
+                    console.warn("AI Frame dropped (retrying...):", e);
+                }
+            },
+            width: 640,
+            height: 480
+        });
+
+        // Start everything
+        cameraUtils.start()
+            .then(() => {
+                console.log("Camera started successfully");
+            })
+            .catch(e => {
+                console.error("Camera Initial Start Failed", e);
+                alert("Camera failed to start. Please reload.");
+            });
+
+        // Initialize 3D
+        init();
+
+    </script>
+</body>
+
+</html>
